@@ -213,18 +213,6 @@ def week_targets(now: date, previous_weeks: int, next_weeks: int) -> list[tuple[
     return sorted(set(targets))
 
 
-def should_skip_scrape(year: int, week: int, existing_urls: set[str], today: date) -> bool:
-    try:
-        sunday = date.fromisocalendar(year, min(week, 53), 7)
-    except ValueError:
-        sunday = date(year, 1, 1) + timedelta(weeks=week - 1) + timedelta(days=6)
-    
-    url = week_url(year, week)
-    if sunday < today and url in existing_urls:
-        return True
-    return False
-
-
 def scrape_targets(
     targets: Iterable[tuple[int, int]],
     delay_seconds: float,
@@ -236,14 +224,13 @@ def scrape_targets(
     found: list[SaleEvent] = []
     not_found: set[str] = set()
     failed: set[str] = set()
-    today = datetime.now(TAIPEI).date()
     urls_in_cache = existing_urls or set()
 
     for index, (year, week) in enumerate(targets):
         url = week_url(year, week)
         
-        if should_skip_scrape(year, week, urls_in_cache, today):
-            print(f"Smart Cache: Skipping scrape for {url} as it is in the past and already scraped.")
+        if url in urls_in_cache:
+            print(f"Already have {url}, skipping.")
             continue
 
         if index:

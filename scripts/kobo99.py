@@ -9,6 +9,8 @@ from pathlib import Path
 # 將 scripts 目錄加入 sys.path 以利直接執行
 sys.path.insert(0, str(Path(__file__).parent))
 
+from booklist import fetch_missing_weeks
+from feed import apply_feed_fallback
 from homepage import apply_homepage_fallback
 from models import load_existing, merge_events
 from renderer import write_ics, write_index, write_json
@@ -43,7 +45,7 @@ def main() -> None:
     parser.add_argument("--history-start-year", type=int, help="Backfill every week from this year.")
     parser.add_argument("--history-end-year", type=int, help="Backfill through this year. Defaults to current year.")
     parser.add_argument("--previous-weeks", type=int, default=2, help="Weeks before current week to refresh.")
-    parser.add_argument("--next-weeks", type=int, default=1, help="Weeks after current week to probe.")
+    parser.add_argument("--next-weeks", type=int, default=0, help="Weeks after current week to probe.")
     parser.add_argument("--delay-seconds", type=float, default=1.5, help="Delay between requests.")
     parser.add_argument(
         "--fetch-mode",
@@ -98,8 +100,13 @@ def main() -> None:
     not_found: set[str] = set()
     failed: set[str] = set()
     if not args.render_only:
+        targets = build_targets(args)
+        if not (args.year or args.full_year or args.history_start_year):
+            listed = fetch_missing_weeks(targets, existing_urls)
+            existing = [*existing, *listed]
+            existing_urls |= {event.source_url for event in listed}
         result = scrape_targets(
-            build_targets(args),
+            targets,
             delay_seconds=args.delay_seconds,
             fetch_mode=args.fetch_mode,
             browser_timeout_seconds=args.browser_timeout_seconds,
@@ -128,6 +135,7 @@ def main() -> None:
             now,
             allow_placeholder=allow_placeholder,
         )
+        events = apply_feed_fallback(events, now)
 
     write_json(events, events_json)
     write_ics(events, output_dir / "kobo99.ics")

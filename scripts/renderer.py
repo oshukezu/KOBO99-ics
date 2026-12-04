@@ -2,13 +2,24 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from models import SaleEvent
+from homepage import HOME_URL
+from models import SaleEvent, blog_sale_dates
 
 TAIPEI = ZoneInfo("Asia/Taipei")
+
+
+def write_if_changed(path: Path, content: str, timestamp_pattern: str) -> None:
+    """只有時間戳不同時保留原檔，避免產生沒有內容變化的 commit。"""
+    if path.exists():
+        previous = path.read_bytes().decode("utf-8")
+        if re.sub(timestamp_pattern, "", previous) == re.sub(timestamp_pattern, "", content):
+            return
+    path.write_bytes(content.encode("utf-8"))
 
 
 def escape_ics(value: str) -> str:
@@ -45,6 +56,8 @@ def event_description(event: SaleEvent) -> str:
                 f"預期文章：{event.source_url}",
             ]
         )
+    if event.provisional and blog_sale_dates(event.source_url):
+        return f"今日 99（Kobo 首頁）：{HOME_URL}\n本週書單：{event.source_url}"
     if event.provisional:
         return "\n".join(
             [
@@ -98,7 +111,7 @@ def write_ics(events: list[SaleEvent], path: Path) -> None:
 
     raw_lines.append("END:VCALENDAR")
     folded = [part for line in raw_lines for part in fold_ics_line(line)]
-    path.write_text("\r\n".join(folded) + "\r\n", encoding="utf-8")
+    write_if_changed(path, "\r\n".join(folded) + "\r\n", r"DTSTAMP:\w+")
 
 
 def serialize_event(event: SaleEvent) -> dict[str, object]:
@@ -141,4 +154,4 @@ def write_index(events: list[SaleEvent], path: Path) -> None:
     html_content = template.replace("<!-- ROWS -->", rows_val)
     html_content = html_content.replace("<!-- GENERATED_TIME -->", html.escape(generated))
     
-    path.write_text(html_content, encoding="utf-8")
+    write_if_changed(path, html_content, r"最後產生時間：[^<]*")

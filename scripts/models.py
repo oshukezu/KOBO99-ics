@@ -12,7 +12,7 @@ from typing import Iterable
 from urllib.parse import urljoin
 
 HEADING_RE = re.compile(
-    r"(?P<month>\d{1,2})/(?P<day>\d{1,2})\s*週[一二三四五六日天]\s*Kobo99選書\s*[：:]\s*(?P<title>.+)"
+    r"(?P<month>\d{1,2})\s*/\s*(?P<day>\d{1,2})\s*週[一二三四五六日天]\s*Kobo99選書\s*[：:]\s*(?P<title>.+)"
 )
 PLACEHOLDER_TITLE = "目前尚未公布資料，請耐心等候"
 BLOG_WEEK_RE = re.compile(r"weekly-dd99-(?P<year>\d{4})-w(?P<week>\d+)")
