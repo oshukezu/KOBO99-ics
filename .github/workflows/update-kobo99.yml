@@ -31,8 +31,6 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -41,9 +39,6 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -103,19 +98,3 @@ jobs:
           git add public/events.json public/kobo99.ics index.html
           git diff --cached --quiet || git commit -m "Update Kobo 99 calendar"
           git push origin main || (git pull --rebase --autostash origin main && git push origin main)
-
-      - name: Remove dependencies from the site upload
-        if: github.event_name != 'schedule' || steps.gate.outputs.scrape == 'true'
-        run: rm -rf node_modules
-
-      - uses: actions/configure-pages@v5
-        if: github.event_name != 'schedule' || steps.gate.outputs.scrape == 'true'
-
-      - uses: actions/upload-pages-artifact@v3
-        if: github.event_name != 'schedule' || steps.gate.outputs.scrape == 'true'
-        with:
-          path: .
-
-      - id: deployment
-        if: github.event_name != 'schedule' || steps.gate.outputs.scrape == 'true'
-        uses: actions/deploy-pages@v4
